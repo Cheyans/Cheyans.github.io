@@ -123,6 +123,8 @@
   <div class="chips" data-pick="warm"><div class="chip" data-v="no">No</div><div class="chip" data-v="abit">A bit</div><div class="chip" data-v="yes">Yes</div></div>
   <label style="margin-top:12px">Did noise wake you?</label>
   <div class="chips" data-pick="noise"><div class="chip" data-v="no">No</div><div class="chip" data-v="once">Once</div><div class="chip" data-v="often">Often</div></div>
+  <label style="margin-top:12px">Background noise played?</label>
+  <div class="chips" data-pick="bgNoise"><div class="chip" data-v="none">None</div><div class="chip" data-v="white">White</div><div class="chip" data-v="pink">Pink</div><div class="chip" data-v="brown">Brown</div><div class="chip" data-v="other">Other</div></div>
 </div>
 
 <div class="card">
@@ -168,7 +170,7 @@
 
 <script>
 const KEY="sleepDiaryV1";
-const FIELDS=["date","screen","bed","wake","up","ema","latency","awk","waso","backToSleep","rested","quality","wired","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","notes"];
+const FIELDS=["date","screen","bed","wake","up","ema","latency","awk","waso","backToSleep","rested","quality","wired","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise","notes"];
 const steppers={latency:{min:0,max:180},awk:{min:0,max:15},waso:{min:0,max:300}};
 const state={latency:20,awk:1,waso:20};
 const picks={};
@@ -200,7 +202,7 @@ function collect(){
   e.date=document.getElementById("date").value;
   ["screen","bed","wake","up","notes"].forEach(id=>e[id]=document.getElementById(id).value);
   ["latency","awk","waso"].forEach(k=>e[k]=state[k]);
-  ["ema","rested","quality","wired","backToSleep","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise"].forEach(k=>e[k]=picks[k]||"");
+  ["ema","rested","quality","wired","backToSleep","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise"].forEach(k=>e[k]=picks[k]||"");
   e.savedAt=new Date().toISOString();
   return e;
 }
