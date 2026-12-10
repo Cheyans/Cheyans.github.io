@@ -34,6 +34,9 @@
   #save { background:var(--good); color:#042; }
   .ghost { background:#1b2230; color:var(--txt); border:1px solid var(--line) !important; }
   .mini { font-size:13px; color:var(--mut); }
+  #cloud { margin-top:6px; }
+  .cloudBtn { padding:8px 12px; font-size:14px; border-radius:8px; margin:8px 8px 0 0; cursor:pointer; }
+  .cloudBtn[hidden] { display:none; }
   dialog { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:14px; width:92%; max-width:520px; }
   dialog textarea { min-height:160px; } .toast { position:fixed; left:50%; bottom:92px; transform:translateX(-50%);
     background:var(--good); color:#042; padding:10px 16px; border-radius:10px; font-weight:700; opacity:0; transition:.2s; pointer-events:none; }
@@ -152,6 +155,7 @@
 </div>
 
 <div class="mini" id="count"></div>
+<div class="mini" id="cloud"><span id="cloudMsg"></span><br><button class="ghost cloudBtn" id="cloudOpen" hidden>Open file</button><button class="ghost cloudBtn" id="cloudCreate" hidden>Create file</button><button class="ghost cloudBtn" id="cloudReconnect" hidden>Reconnect</button></div>
 
 <div class="bar">
   <button id="save">Save</button>
@@ -178,6 +182,7 @@ const FIELDS=["date","screen","bed","wake","up","ema","latency","awk","waso","ba
 const steppers={latency:{min:0,max:180},awk:{min:0,max:15},waso:{min:0,max:300}};
 const state={latency:20,awk:1,waso:20};
 const picks={};
+let fileHandle=null, formTouched=false, formBase="", cloudChain=Promise.resolve();
 
 function load(){ try{return JSON.parse(localStorage.getItem(KEY))||[];}catch(e){return [];} }
 function save(arr){ localStorage.setItem(KEY,JSON.stringify(arr)); }
@@ -211,6 +216,7 @@ function collect(){
   return e;
 }
 function loadInto(e){
+  formBase=e.savedAt||""; formTouched=false;
   document.getElementById("date").value=e.date||nightStr();
   ["screen","bed","wake","up","nightWakeAt","notes"].forEach(id=>document.getElementById(id).value=e[id]||"");
   ["latency","awk","waso"].forEach(k=>{ state[k]=e[k]!=null?+e[k]:state[k]; document.getElementById(k).textContent=state[k]; });
@@ -244,7 +250,7 @@ function renderHeat(){
         const ds=fmtDate(day), e=map[ds];
         cell.style.background=heatColor(e); cell.style.cursor="pointer";
         cell.title=ds+(e?(" - rested "+(e.rested||"?")):" - not logged");
-        cell.onclick=()=>{ document.getElementById("date").value=ds; const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex); window.scrollTo({top:0,behavior:"smooth"}); };
+        cell.onclick=()=>{ document.getElementById("date").value=ds; showNight(ds); window.scrollTo({top:0,behavior:"smooth"}); };
       }
       col.appendChild(cell);
     }
@@ -254,13 +260,12 @@ function renderHeat(){
 }
 function refreshCount(){ const a=load(); document.getElementById("count").textContent=a.length+" day(s) saved. Last: "+(a.length?a[a.length-1].date:"none"); renderHeat(); }
 
-document.getElementById("date").onchange=()=>{ const ex=load().find(x=>x.date===document.getElementById("date").value); if(ex) loadInto(ex); };
+function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex); else formBase=""; }
+document.getElementById("date").onchange=()=>showNight(document.getElementById("date").value);
 
 document.getElementById("save").onclick=()=>{
   const e=collect(); if(!e.date){toast("Pick a date");return;}
-  const a=load(); const i=a.findIndex(x=>x.date===e.date);
-  if(i>=0) a[i]=e; else a.push(e);
-  a.sort((x,y)=>x.date<y.date?-1:1); save(a); refreshCount(); toast("Saved "+e.date);
+  saveNight(e);
 };
 
 function toMinutes(t){ if(!t) return null; const p=t.split(":").map(Number); return p[0]*60+p[1]; }
@@ -286,11 +291,193 @@ document.getElementById("dlgImport").onclick=()=>{
   const t=document.getElementById("dlgText").value.trim(); if(!t){toast("Box is empty");return;}
   const lines=t.split(/\r?\n/); const head=lines.shift().split(",");
   const rows=lines.filter(l=>l.length).map(l=>{ const c=l.match(/("([^"]|"")*"|[^,]*)/g).filter((_,i)=>i%2===0).map(x=>x.replace(/^"|"$/g,"").replace(/""/g,'"')); const o={}; head.forEach((h,i)=>o[h]=c[i]); return o; });
-  if(rows.length){ save(rows); refreshCount(); document.getElementById("dlg").close(); toast("Imported "+rows.length); }
+  if(rows.length){ save(rows); localStorage.setItem(RESET_KEY,new Date().toISOString()); refreshCount(); document.getElementById("dlg").close(); toast("Imported "+rows.length); pushImport(rows.length); }
 };
+
+const FILE_NAME="sleep-diary-data.json";
+const RESET_KEY="sleepDiaryResetAt";
+const FILE_TYPES=[{description:"Sleep diary data",accept:{"application/json":[".json"]}}];
+const NOT_LINKED="Not linked to iCloud Drive yet. Use Open file to pick "+FILE_NAME+", or Create file to start a new one in a folder you pick.";
+const ASK_RECONNECT="Click Reconnect, or just Save, to sync with the iCloud Drive file.";
+const canFile=typeof window.showOpenFilePicker==="function"&&typeof window.showDirectoryPicker==="function";
+
+function byDate(x,y){ return x.date<y.date?-1:x.date>y.date?1:0; }
+function stamp(e){ return String(e.savedAt||""); }
+function validNight(e){ return !!e&&typeof e==="object"&&typeof e.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.date); }
+function nights(n){ return n+(n===1?" night":" nights"); }
+function hhmm(){ return new Date().toTimeString().slice(0,5); }
+function putEntry(list,e){ return list.filter(x=>x.date!==e.date).concat([e]).sort(byDate); }
+function mergeEntries(primary,other){
+  const m=new Map();
+  for(const e of primary.concat(other)){ if(!validNight(e)) continue; const o=m.get(e.date); if(!o||stamp(e)>stamp(o)) m.set(e.date,e); }
+  return [...m.values()].sort(byDate);
+}
+function mergeWithFile(file,local){
+  const lr=localStorage.getItem(RESET_KEY)||"", fr=file.resetAt||"";
+  const after=(list,t)=>list.filter(e=>stamp(e)>t);
+  return {entries:mergeEntries(lr>fr?after(file.entries,lr):file.entries, fr>lr?after(local,fr):local), resetAt:lr>fr?lr:fr};
+}
+
+function kv(mode,run){
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open("sleepDiaryFiles",1);
+    open.onupgradeneeded=()=>open.result.createObjectStore("kv");
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result, tx=db.transaction("kv",mode), req=run(tx.objectStore("kv"));
+      tx.oncomplete=()=>{ db.close(); resolve(req.result); };
+      tx.onerror=tx.onabort=()=>{ db.close(); reject(tx.error); };
+    };
+  });
+}
+const kvGet=k=>kv("readonly",s=>s.get(k));
+const kvSet=(k,v)=>kv("readwrite",s=>s.put(v,k));
+
+class NotDiaryFile extends Error { constructor(){ super("not a sleep diary file"); this.name="NotDiaryFile"; } }
+async function readDiaryFile(h){
+  const text=await (await h.getFile()).text();
+  if(!text.trim()) return {entries:[],resetAt:"",empty:true};
+  const j=JSON.parse(text);
+  if(!j||j.app!=="sleep-diary"||j.version!==1||!Array.isArray(j.entries)||!j.entries.every(validNight)) throw new NotDiaryFile();
+  return {entries:j.entries,resetAt:typeof j.resetAt==="string"?j.resetAt:""};
+}
+async function writeDiaryFile(h,data){
+  const body={app:"sleep-diary",version:1,savedAt:new Date().toISOString()};
+  if(data.resetAt) body.resetAt=data.resetAt;
+  body.entries=data.entries;
+  const w=await h.createWritable();
+  try{ await w.write(JSON.stringify(body,null,1)); await w.close(); }
+  catch(err){ try{ await w.abort(); }catch(_){} throw err; }
+}
+
+function inCloud(task){ const run=cloudChain.then(task); cloudChain=run.catch(()=>{}); return run; }
+function keepMerged(merged){ save(merged.entries); if(merged.resetAt) localStorage.setItem(RESET_KEY,merged.resetAt); refreshCount(); }
+async function storeMerged(file,merged){
+  keepMerged(merged);
+  const same=!file.empty&&merged.resetAt===file.resetAt&&JSON.stringify(merged.entries)===JSON.stringify(file.entries);
+  if(!same) await writeDiaryFile(fileHandle,merged);
+}
+async function syncWithFile(){
+  const file=await readDiaryFile(fileHandle);
+  const merged=mergeWithFile(file,load());
+  await storeMerged(file,merged);
+  if(!formTouched) showNight(document.getElementById("date").value);
+  return merged.entries.length;
+}
+
+function setCloud(msg,buttons){
+  document.getElementById("cloudMsg").textContent=msg;
+  ["Open","Create","Reconnect"].forEach(b=>document.getElementById("cloud"+b).hidden=!buttons.includes(b));
+}
+function cloudError(err,before){
+  const p=before?before+" ":"", n=err&&err.name;
+  if(n==="NotFoundError") setCloud(p+"The iCloud Drive file wasn't found. It may have moved. Use Open file to pick it again, or Create file to start a new one.",["Open","Create"]);
+  else if(n==="SyntaxError"||n==="NotDiaryFile") setCloud(p+"The iCloud Drive file can't be read, so the diary left it alone. Use Open file to pick the diary file, or Create file to start a new one.",["Open","Create"]);
+  else if(n==="NotAllowedError"||n==="SecurityError") setCloud(p+"Chrome needs your OK to use the iCloud Drive file. Click Reconnect.",["Reconnect"]);
+  else setCloud(p+"Couldn't sync with iCloud Drive ("+(n||"unknown error")+"). Click Reconnect to try again.",["Reconnect","Open"]);
+}
+async function hasAccess(ask){
+  const o={mode:"readwrite"};
+  if(await fileHandle.queryPermission(o)==="granted") return true;
+  return ask&&await fileHandle.requestPermission(o)==="granted";
+}
+async function allowed(ask){ try{ return await hasAccess(ask); }catch(err){ return false; } }
+async function syncNow(kind){
+  try{
+    const n=await inCloud(syncWithFile);
+    setCloud((kind||"In sync with")+" iCloud Drive ("+fileHandle.name+") at "+hhmm()+", "+nights(n)+".",[]);
+  }catch(err){ cloudError(err); }
+}
+async function linkFile(h){ fileHandle=h; try{ await kvSet("diaryFile",h); }catch(err){} }
+
+async function initCloud(){
+  if(!canFile){ setCloud("This browser can't save to iCloud Drive. Open the diary in Chrome to keep it in sync.",[]); return; }
+  try{ fileHandle=(await kvGet("diaryFile"))||null; }catch(err){ fileHandle=null; }
+  if(!fileHandle){ setCloud(NOT_LINKED,["Open","Create"]); return; }
+  if(await allowed(false)) await syncNow(); else setCloud(ASK_RECONNECT,["Reconnect"]);
+}
+
+document.getElementById("cloudOpen").onclick=async()=>{
+  let h, file;
+  try{ [h]=await window.showOpenFilePicker({types:FILE_TYPES,id:"sleep-diary",multiple:false}); }
+  catch(err){ if(err.name!=="AbortError") cloudError(err); return; }
+  try{ file=await readDiaryFile(h); }catch(err){ cloudError(err); return; }
+  await linkFile(h);
+  const merged=mergeWithFile(file,load());
+  keepMerged(merged);
+  if(!formTouched) showNight(document.getElementById("date").value);
+  if(await allowed(true)) await syncNow("Linked to");
+  else setCloud("Loaded "+nights(merged.entries.length)+" from "+h.name+". Click Reconnect to let the diary save to it.",["Reconnect"]);
+};
+document.getElementById("cloudCreate").onclick=async()=>{
+  let dir, h;
+  try{ dir=await window.showDirectoryPicker({id:"sleep-diary",mode:"readwrite"}); }
+  catch(err){ if(err.name!=="AbortError") cloudError(err); return; }
+  try{ h=await dir.getFileHandle(FILE_NAME,{create:true}); await readDiaryFile(h); }
+  catch(err){
+    if(err.name==="SyntaxError"||err.name==="NotDiaryFile") setCloud("That folder already has a "+FILE_NAME+" that isn't a diary file, so the diary left it alone. Pick another folder, or use Open file.",["Open","Create"]);
+    else cloudError(err);
+    return;
+  }
+  await linkFile(h);
+  await syncNow("Linked to");
+};
+document.getElementById("cloudReconnect").onclick=async()=>{
+  if(!fileHandle){ setCloud(NOT_LINKED,["Open","Create"]); return; }
+  if(await allowed(true)) await syncNow();
+  else setCloud("Chrome didn't allow access to the file. Click Reconnect to try again, or Open file to pick it again.",["Reconnect","Open"]);
+};
+
+function newerElsewhere(list,e){ const s=list.find(x=>x.date===e.date); return !!s&&stamp(s)!==stamp(e)&&stamp(s)>formBase; }
+function replaceOk(e){ return confirm("The night of "+e.date+" was saved again after you opened it, maybe on another Mac. Replace that version with this form? Cancel loads the saved version instead."); }
+function keptOther(e){ showNight(e.date); setCloud("Kept the version of "+e.date+" saved elsewhere and loaded it into the form. Your changes were not saved.",[]); }
+function saveLocal(e){
+  if(newerElsewhere(load(),e)&&!replaceOk(e)){ keptOther(e); return false; }
+  save(putEntry(load(),e)); formBase=e.savedAt; refreshCount(); toast("Saved "+e.date); return true;
+}
+async function saveNight(e){
+  const linked=canFile&&!!fileHandle;
+  if(linked&&await allowed(true)){
+    try{
+      const kept=await inCloud(async()=>{
+        const file=await readDiaryFile(fileHandle);
+        const merged=mergeWithFile(file,load());
+        const keep=newerElsewhere(merged.entries,e)&&!replaceOk(e);
+        if(!keep) merged.entries=putEntry(merged.entries,e);
+        await storeMerged(file,merged);
+        return keep;
+      });
+      if(kept){ keptOther(e); return; }
+      formBase=e.savedAt; toast("Saved "+e.date);
+      setCloud("Saved "+e.date+" to iCloud Drive at "+hhmm()+".",[]);
+    }catch(err){
+      if(saveLocal(e)) cloudError(err,"Saved "+e.date+" on this Mac.");
+    }
+    return;
+  }
+  if(!saveLocal(e)||!canFile) return;
+  if(linked) setCloud("Saved "+e.date+" on this Mac. Click Reconnect to save it to iCloud Drive too.",["Reconnect"]);
+  else setCloud("Saved "+e.date+" on this Mac only. "+NOT_LINKED,["Open","Create"]);
+}
+async function pushImport(n){
+  if(!canFile) return;
+  const done="Imported "+nights(n)+" on this Mac.";
+  if(!fileHandle){ setCloud(done+" "+NOT_LINKED,["Open","Create"]); return; }
+  if(!(await allowed(true))){ setCloud(done+" Click Reconnect to save them to iCloud Drive too.",["Reconnect"]); return; }
+  try{ await inCloud(syncWithFile); setCloud("Imported "+nights(n)+" and saved them to iCloud Drive at "+hhmm()+".",[]); }
+  catch(err){ cloudError(err,done); }
+}
+
+document.addEventListener("input",()=>{ formTouched=true; },true);
+document.addEventListener("click",ev=>{ if(ev.target.closest("[data-step],.chip")) formTouched=true; },true);
+document.addEventListener("visibilitychange",async()=>{
+  if(document.visibilityState!=="visible"||!canFile||!fileHandle) return;
+  if(await allowed(false)) await syncNow(); else setCloud(ASK_RECONNECT,["Reconnect"]);
+});
 
 refreshCount();
 const ex=load().find(x=>x.date===nightStr()); if(ex) loadInto(ex);
+initCloud();
 </script>
 </body>
 </html>
