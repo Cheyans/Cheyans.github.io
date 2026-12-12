@@ -25,6 +25,7 @@
     background:#0e1420; border:1px solid var(--line); color:var(--txt); font-size:16px; cursor:pointer; user-select:none; }
   .chip.on { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:700; }
   .row { display:flex; gap:10px; } .row > div { flex:1; }
+  .times3 > div { min-width:0; } .times3 input { padding:12px 6px; }
   .step { display:flex; align-items:center; gap:10px; }
   .step button { width:52px; height:52px; font-size:26px; border-radius:12px; background:#0e1420; border:1px solid var(--line); color:var(--txt); }
   .step .val { flex:1; text-align:center; font-size:22px; font-weight:700; }
@@ -78,9 +79,9 @@
   <div class="step"><button data-step="waso" data-d="-10">-</button><div class="val"><span id="waso">20</span> min</div><button data-step="waso" data-d="10">+</button></div>
   <label style="margin-top:12px">Trouble getting back to sleep? <span class="hint">after waking in the night</span></label>
   <div class="chips" data-pick="backToSleep"><div class="chip" data-v="no">No</div><div class="chip" data-v="abit">A bit</div><div class="chip" data-v="yes">Yes</div></div>
-  <label style="margin-top:12px">Wake loop time <span class="hint">when you woke in the night, if you saw the time. Any night, loop or not. Woke more than once? Use the longest time awake.</span></label>
-  <input type="time" id="nightWakeAt">
-  <label style="margin-top:12px">What woke you up? <span class="hint">for that longest time awake, skip if you didn't wake</span></label>
+  <label style="margin-top:12px">Night wake-up times (for loop tracking) <span class="hint">only times you happened to see, any night. Don't check the clock for this.</span></label>
+  <div class="row times3"><div><input type="time" id="nightWakeAt" aria-label="Night wake-up time 1"></div><div><input type="time" id="nightWakeAt2" aria-label="Night wake-up time 2"></div><div><input type="time" id="nightWakeAt3" aria-label="Night wake-up time 3"></div></div>
+  <label style="margin-top:12px">What woke you up? <span class="hint">for your longest time awake, skip if you didn't wake</span></label>
   <div class="chips" data-pick="wokeBy"><div class="chip" data-v="nothing">Nothing I noticed</div><div class="chip" data-v="noise">Noise</div><div class="chip" data-v="hot">Too hot</div><div class="chip" data-v="bathroom">Bathroom</div><div class="chip" data-v="dream">Bad dream</div><div class="chip" data-v="other">Other</div></div>
 </div>
 
@@ -178,7 +179,7 @@
 
 <script>
 const KEY="sleepDiaryV1";
-const FIELDS=["date","screen","bed","wake","up","ema","latency","awk","waso","backToSleep","nightWakeAt","wokeBy","rested","quality","wired","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise","notes"];
+const FIELDS=["date","screen","bed","wake","up","ema","latency","awk","waso","backToSleep","nightWakeAt","nightWakeAt2","nightWakeAt3","wokeBy","rested","quality","wired","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise","notes"];
 const steppers={latency:{min:0,max:180},awk:{min:0,max:15},waso:{min:0,max:300}};
 const state={latency:20,awk:1,waso:20};
 const picks={};
@@ -209,7 +210,7 @@ document.querySelectorAll("[data-pick]").forEach(g=>{
 function collect(){
   const e={};
   e.date=document.getElementById("date").value;
-  ["screen","bed","wake","up","nightWakeAt","notes"].forEach(id=>e[id]=document.getElementById(id).value);
+  ["screen","bed","wake","up","nightWakeAt","nightWakeAt2","nightWakeAt3","notes"].forEach(id=>e[id]=document.getElementById(id).value);
   ["latency","awk","waso"].forEach(k=>e[k]=state[k]);
   ["ema","rested","quality","wired","backToSleep","wokeBy","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise"].forEach(k=>e[k]=picks[k]||"");
   e.savedAt=new Date().toISOString();
@@ -218,7 +219,7 @@ function collect(){
 function loadInto(e){
   formBase=e.savedAt||""; formTouched=false;
   document.getElementById("date").value=e.date||nightStr();
-  ["screen","bed","wake","up","nightWakeAt","notes"].forEach(id=>document.getElementById(id).value=e[id]||"");
+  ["screen","bed","wake","up","nightWakeAt","nightWakeAt2","nightWakeAt3","notes"].forEach(id=>document.getElementById(id).value=e[id]||"");
   ["latency","awk","waso"].forEach(k=>{ state[k]=e[k]!=null?+e[k]:state[k]; document.getElementById(k).textContent=state[k]; });
   document.querySelectorAll("[data-pick]").forEach(g=>{ const v=e[g.dataset.pick]; picks[g.dataset.pick]=v||undefined;
     g.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.v===v)); });
