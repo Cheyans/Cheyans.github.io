@@ -16,7 +16,7 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
   label { display:block; font-weight:600; margin-bottom:8px; }
   .hint { color:var(--mut); font-weight:400; font-size:13px; }
-  input[type=time], input[type=number], input[type=date], textarea {
+  input[type=time], input[type=number], input[type=date], input.clock, textarea {
     width:100%; background:#0e1420; border:1px solid var(--line); color:var(--txt);
     border-radius:10px; padding:12px; font-size:17px; }
   textarea { min-height:64px; resize:vertical; }
@@ -26,6 +26,7 @@
   .chip.on { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:700; }
   .row { display:flex; gap:10px; } .row > div { flex:1; }
   .times3 > div { min-width:0; } .times3 input { padding:12px 6px; }
+  input.clock::placeholder { color:var(--mut); } input.clock.bad { border-color:#ff6b6b; }
   .step { display:flex; align-items:center; gap:10px; }
   .step button { width:52px; height:52px; font-size:26px; border-radius:12px; background:#0e1420; border:1px solid var(--line); color:var(--txt); }
   .step .val { flex:1; text-align:center; font-size:22px; font-weight:700; }
@@ -41,7 +42,7 @@
   dialog { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:14px; width:92%; max-width:520px; }
   dialog textarea { min-height:160px; } .toast { position:fixed; left:50%; bottom:92px; transform:translateX(-50%);
     background:var(--good); color:#042; padding:10px 16px; border-radius:10px; font-weight:700; opacity:0; transition:.2s; pointer-events:none; }
-  .toast.show { opacity:1; } a { color:var(--acc); }
+  .toast.show { opacity:1; } .toast.err { background:#ff6b6b; color:#2a0505; } a { color:var(--acc); }
 </style>
 </head>
 <body>
@@ -54,14 +55,14 @@
 </div>
 
 <div class="card">
-  <label>Times</label>
+  <label>Times <span class="hint">type like 10:45p or 7:30a</span></label>
   <div class="row">
-    <div><div class="mini">Last screen (phone, laptop, TV)</div><input type="time" id="screen"></div>
-    <div><div class="mini">Went to bed and lights out</div><input type="time" id="bed"></div>
+    <div><div class="mini">Last screen (phone, laptop, TV)</div><input class="clock" id="screen" aria-label="Last screen"></div>
+    <div><div class="mini">Went to bed and lights out</div><input class="clock" id="bed" aria-label="Lights out"></div>
   </div>
   <div class="row" style="margin-top:10px">
-    <div><div class="mini">Final wake-up</div><input type="time" id="wake"></div>
-    <div><div class="mini">Out of bed</div><input type="time" id="up"></div>
+    <div><div class="mini">Final wake-up</div><input class="clock" id="wake" aria-label="Final wake-up"></div>
+    <div><div class="mini">Out of bed</div><input class="clock" id="up" aria-label="Out of bed"></div>
   </div>
   <label style="margin-top:12px">Was your final wake-up too early? <span class="hint">how much earlier than your alarm or plan</span></label>
   <div class="chips" data-pick="ema"><div class="chip" data-v="no">No</div><div class="chip" data-v="15-30">15-30 min</div><div class="chip" data-v="30-60">30-60 min</div><div class="chip" data-v="60+">1h+</div></div>
@@ -80,7 +81,7 @@
   <label style="margin-top:12px">Trouble getting back to sleep? <span class="hint">after waking in the night</span></label>
   <div class="chips" data-pick="backToSleep"><div class="chip" data-v="no">No</div><div class="chip" data-v="abit">A bit</div><div class="chip" data-v="yes">Yes</div></div>
   <label style="margin-top:12px">Night wake-up times (for loop tracking) <span class="hint">only times you happened to see, any night. Don't check the clock for this.</span></label>
-  <div class="row times3"><div><input type="time" id="nightWakeAt" aria-label="Night wake-up time 1"></div><div><input type="time" id="nightWakeAt2" aria-label="Night wake-up time 2"></div><div><input type="time" id="nightWakeAt3" aria-label="Night wake-up time 3"></div></div>
+  <div class="row times3"><div><input class="clock" id="nightWakeAt" aria-label="Night wake-up time 1"></div><div><input class="clock" id="nightWakeAt2" aria-label="Night wake-up time 2"></div><div><input class="clock" id="nightWakeAt3" aria-label="Night wake-up time 3"></div></div>
   <label style="margin-top:12px">What woke you up? <span class="hint">for your longest time awake, skip if you didn't wake</span></label>
   <div class="chips" data-pick="wokeBy"><div class="chip" data-v="nothing">Nothing I noticed</div><div class="chip" data-v="noise">Noise</div><div class="chip" data-v="hot">Too hot</div><div class="chip" data-v="bathroom">Bathroom</div><div class="chip" data-v="dream">Bad dream</div><div class="chip" data-v="other">Other</div></div>
 </div>
@@ -187,7 +188,30 @@ let fileHandle=null, formTouched=false, formBase="", cloudChain=Promise.resolve(
 
 function load(){ try{return JSON.parse(localStorage.getItem(KEY))||[];}catch(e){return [];} }
 function save(arr){ localStorage.setItem(KEY,JSON.stringify(arr)); }
-function toast(m){ const t=document.getElementById("toast"); t.textContent=m; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),1500); }
+function toast(m,err){ const t=document.getElementById("toast"); t.textContent=m; t.classList.toggle("err",!!err); t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),err?3000:1500); }
+
+const CLOCKS=["screen","bed","wake","up","nightWakeAt","nightWakeAt2","nightWakeAt3"];
+function parseClock(text){
+  const t=String(text||"").toLowerCase().replace(/\s+/g,"");
+  if(!t) return {v:""};
+  const m=t.match(/^(\d{1,2})(?:[:.]?(\d{2}))?(?:([ap])\.?m?\.?)?$/);
+  if(!m) return {err:"not a time"};
+  let h=+m[1]; const min=m[2]?+m[2]:0;
+  if(min>59||h>23) return {err:"not a time"};
+  if(m[3]){ if(h<1||h>12) return {err:"not a time"}; h=h%12+(m[3]==="p"?12:0); }
+  else if(!(h===0||h>=13||m[1].length===2&&m[1][0]==="0")) return {err:"add AM or PM"};
+  return {v:String(h).padStart(2,"0")+":"+String(min).padStart(2,"0")};
+}
+function clock12(v){
+  const m=/^(\d{2}):(\d{2})$/.exec(v||""); if(!m) return v||"";
+  const h=+m[1]; return ((h+11)%12+1)+":"+m[2]+" "+(h<12?"AM":"PM");
+}
+function markClock(i,bad){ i.classList.toggle("bad",bad); i.setAttribute("aria-invalid",bad?"true":"false"); }
+document.querySelectorAll("input.clock").forEach(i=>{
+  Object.assign(i,{placeholder:"--:-- --",autocomplete:"off",spellcheck:false}); i.setAttribute("autocapitalize","off");
+  i.addEventListener("input",()=>markClock(i,false));
+  i.addEventListener("change",()=>{ const r=parseClock(i.value); if(r.err) markClock(i,true); else i.value=clock12(r.v); });
+});
 
 function todayStr(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
 function nightStr(){ const d=new Date(); d.setDate(d.getDate()-1); const o=new Date(d.getTime()-d.getTimezoneOffset()*60000); return o.toISOString().slice(0,10); }
@@ -210,7 +234,8 @@ document.querySelectorAll("[data-pick]").forEach(g=>{
 function collect(){
   const e={};
   e.date=document.getElementById("date").value;
-  ["screen","bed","wake","up","nightWakeAt","nightWakeAt2","nightWakeAt3","notes"].forEach(id=>e[id]=document.getElementById(id).value);
+  CLOCKS.forEach(id=>e[id]=parseClock(document.getElementById(id).value).v||"");
+  e.notes=document.getElementById("notes").value;
   ["latency","awk","waso"].forEach(k=>e[k]=state[k]);
   ["ema","rested","quality","wired","backToSleep","wokeBy","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise"].forEach(k=>e[k]=picks[k]||"");
   e.savedAt=new Date().toISOString();
@@ -219,7 +244,8 @@ function collect(){
 function loadInto(e){
   formBase=e.savedAt||""; formTouched=false;
   document.getElementById("date").value=e.date||nightStr();
-  ["screen","bed","wake","up","nightWakeAt","nightWakeAt2","nightWakeAt3","notes"].forEach(id=>document.getElementById(id).value=e[id]||"");
+  CLOCKS.forEach(id=>{ const i=document.getElementById(id); i.value=clock12(e[id]); markClock(i,false); });
+  document.getElementById("notes").value=e.notes||"";
   ["latency","awk","waso"].forEach(k=>{ state[k]=e[k]!=null?+e[k]:state[k]; document.getElementById(k).textContent=state[k]; });
   document.querySelectorAll("[data-pick]").forEach(g=>{ const v=e[g.dataset.pick]; picks[g.dataset.pick]=v||undefined;
     g.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.v===v)); });
@@ -265,6 +291,8 @@ function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex
 document.getElementById("date").onchange=()=>showNight(document.getElementById("date").value);
 
 document.getElementById("save").onclick=()=>{
+  const bad=CLOCKS.map(id=>document.getElementById(id)).filter(i=>parseClock(i.value).err);
+  if(bad.length){ bad.forEach(i=>markClock(i,true)); bad[0].focus(); toast(bad[0].getAttribute("aria-label")+": "+parseClock(bad[0].value).err,true); return; }
   const e=collect(); if(!e.date){toast("Pick a date");return;}
   saveNight(e);
 };
@@ -319,7 +347,7 @@ function byDate(x,y){ return x.date<y.date?-1:x.date>y.date?1:0; }
 function stamp(e){ return String(e.savedAt||""); }
 function validNight(e){ return !!e&&typeof e==="object"&&typeof e.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.date); }
 function nights(n){ return n+(n===1?" night":" nights"); }
-function hhmm(){ return new Date().toTimeString().slice(0,5); }
+function hhmm(){ return clock12(new Date().toTimeString().slice(0,5)); }
 function putEntry(list,e){ return list.filter(x=>x.date!==e.date).concat([e]).sort(byDate); }
 function mergeEntries(primary,other){
   const m=new Map();
