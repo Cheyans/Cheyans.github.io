@@ -25,7 +25,11 @@
     background:#0e1420; border:1px solid var(--line); color:var(--txt); font-size:16px; cursor:pointer; user-select:none; }
   .chip.on { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:700; }
   .row { display:flex; gap:10px; } .row > div { flex:1; }
-  .times3 > div { min-width:0; } .times3 input { padding:12px 6px; }
+  .times3 > div { min-width:0; } @media (max-width:520px){ .times3 { flex-direction:column; } }
+  .clockrow { display:flex; gap:6px; } .clockrow input { flex:1; min-width:0; } .ampm { display:flex; flex:none; }
+  .ampm button { padding:0 9px; font-family:inherit; font-size:14px; font-weight:600; background:#0e1420; color:var(--mut); border:1px solid var(--line); cursor:pointer; }
+  .ampm button:first-child { border-radius:10px 0 0 10px; } .ampm button + button { border-left:none; border-radius:0 10px 10px 0; }
+  .ampm button.on { background:var(--acc); border-color:var(--acc); color:#fff; } .ampm.need button { border-color:var(--acc); color:var(--txt); }
   input.clock::placeholder { color:var(--mut); } input.clock.bad { border-color:#ff6b6b; }
   .step { display:flex; align-items:center; gap:10px; }
   .step button { width:52px; height:52px; font-size:26px; border-radius:12px; background:#0e1420; border:1px solid var(--line); color:var(--txt); }
@@ -55,7 +59,7 @@
 </div>
 
 <div class="card">
-  <label>Times <span class="hint">type like 10:45p or 7:30a</span></label>
+  <label>Times <span class="hint">type the numbers, like 1130, then pick AM or PM</span></label>
   <div class="row">
     <div><div class="mini">Last screen (phone, laptop, TV)</div><input class="clock" id="screen" aria-label="Last screen"></div>
     <div><div class="mini">Went to bed and lights out</div><input class="clock" id="bed" aria-label="Lights out"></div>
@@ -191,26 +195,52 @@ function save(arr){ localStorage.setItem(KEY,JSON.stringify(arr)); }
 function toast(m,err){ const t=document.getElementById("toast"); t.textContent=m; t.classList.toggle("err",!!err); t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),err?3000:1500); }
 
 const CLOCKS=["screen","bed","wake","up","nightWakeAt","nightWakeAt2","nightWakeAt3"];
-function parseClock(text){
-  const t=String(text||"").toLowerCase().replace(/\s+/g,"");
-  if(!t) return {v:""};
-  const m=t.match(/^(\d{1,2})(?:[:.]?(\d{2}))?(?:([ap])\.?m?\.?)?$/);
-  if(!m) return {err:"not a time"};
-  let h=+m[1]; const min=m[2]?+m[2]:0;
-  if(min>59||h>23) return {err:"not a time"};
-  if(m[3]){ if(h<1||h>12) return {err:"not a time"}; h=h%12+(m[3]==="p"?12:0); }
-  else if(!(h===0||h>=13||m[1].length===2&&m[1][0]==="0")) return {err:"add AM or PM"};
-  return {v:String(h).padStart(2,"0")+":"+String(min).padStart(2,"0")};
+function clockDigits(s){ return String(s||"").replace(/\D/g,"").slice(0,4); }
+function clockParts(d){ return d.length<3?{h:+d,m:0}:{h:+d.slice(0,-2),m:+d.slice(-2)}; }
+function readClock(i){
+  const d=clockDigits(i.value); if(!d) return {v:""};
+  let {h,m}=clockParts(d), ap=i.dataset.ampm||"";
+  if(m>59||h>23) return {err:"not a time"};
+  if(h===0){ h=12; ap="AM"; } else if(h>12){ h-=12; ap="PM"; }
+  if(!ap) return {err:"pick AM or PM"};
+  return {v:String(h%12+(ap==="PM"?12:0)).padStart(2,"0")+":"+String(m).padStart(2,"0")};
 }
-function clock12(v){
-  const m=/^(\d{2}):(\d{2})$/.exec(v||""); if(!m) return v||"";
-  const h=+m[1]; return ((h+11)%12+1)+":"+m[2]+" "+(h<12?"AM":"PM");
+function splitClock(v){
+  const m=/^(\d{2}):(\d{2})$/.exec(v||""); if(!m) return {text:v||"",ampm:""};
+  const h=+m[1]; return {text:((h+11)%12+1)+":"+m[2],ampm:h<12?"AM":"PM"};
 }
+function clock12(v){ const c=splitClock(v); return c.ampm?c.text+" "+c.ampm:c.text; }
 function markClock(i,bad){ i.classList.toggle("bad",bad); i.setAttribute("aria-invalid",bad?"true":"false"); }
+function setAmpm(i,v){
+  i.dataset.ampm=v||"";
+  const g=i.nextElementSibling;
+  g.querySelectorAll("button").forEach(b=>{ const on=b.dataset.v===v; b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on)); });
+  g.classList.toggle("need",readClock(i).err==="pick AM or PM");
+}
+function showClock(i,v){ const c=splitClock(v); i.value=c.text; setAmpm(i,c.ampm); markClock(i,false); }
 document.querySelectorAll("input.clock").forEach(i=>{
-  Object.assign(i,{placeholder:"--:-- --",autocomplete:"off",spellcheck:false}); i.setAttribute("autocapitalize","off");
-  i.addEventListener("input",()=>markClock(i,false));
-  i.addEventListener("change",()=>{ const r=parseClock(i.value); if(r.err) markClock(i,true); else i.value=clock12(r.v); });
+  Object.assign(i,{placeholder:"--:--",autocomplete:"off",inputMode:"numeric"});
+  const row=document.createElement("div"), g=document.createElement("div");
+  row.className="clockrow"; g.className="ampm"; g.setAttribute("role","group"); g.setAttribute("aria-label","AM or PM for "+i.getAttribute("aria-label"));
+  i.before(row); row.append(i,g);
+  for(const v of ["AM","PM"]){
+    const b=document.createElement("button"); b.type="button"; b.tabIndex=-1; b.dataset.v=v; b.textContent=v;
+    b.onclick=()=>{ formTouched=true; setAmpm(i,v); markClock(i,false); };
+    g.append(b);
+  }
+  i.addEventListener("input",()=>{
+    const l=i.value.toLowerCase().match(/[ap]/g), d=clockDigits(i.value);
+    i.value=d.length<3?d:d.slice(0,-2)+":"+d.slice(-2);
+    setAmpm(i,l?(l.pop()==="a"?"AM":"PM"):d?i.dataset.ampm:"");
+    markClock(i,false);
+  });
+  i.addEventListener("change",()=>{
+    const d=clockDigits(i.value); if(!d) return;
+    let {h,m}=clockParts(d), ap=i.dataset.ampm||"";
+    if(m>59||h>23){ markClock(i,true); return; }
+    if(h===0){ h=12; ap="AM"; } else if(h>12){ h-=12; ap="PM"; }
+    i.value=h+":"+String(m).padStart(2,"0"); setAmpm(i,ap);
+  });
 });
 
 function todayStr(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
@@ -234,7 +264,7 @@ document.querySelectorAll("[data-pick]").forEach(g=>{
 function collect(){
   const e={};
   e.date=document.getElementById("date").value;
-  CLOCKS.forEach(id=>e[id]=parseClock(document.getElementById(id).value).v||"");
+  CLOCKS.forEach(id=>e[id]=readClock(document.getElementById(id)).v||"");
   e.notes=document.getElementById("notes").value;
   ["latency","awk","waso"].forEach(k=>e[k]=state[k]);
   ["ema","rested","quality","wired","backToSleep","wokeBy","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise"].forEach(k=>e[k]=picks[k]||"");
@@ -244,7 +274,7 @@ function collect(){
 function loadInto(e){
   formBase=e.savedAt||""; formTouched=false;
   document.getElementById("date").value=e.date||nightStr();
-  CLOCKS.forEach(id=>{ const i=document.getElementById(id); i.value=clock12(e[id]); markClock(i,false); });
+  CLOCKS.forEach(id=>showClock(document.getElementById(id),e[id]));
   document.getElementById("notes").value=e.notes||"";
   ["latency","awk","waso"].forEach(k=>{ state[k]=e[k]!=null?+e[k]:state[k]; document.getElementById(k).textContent=state[k]; });
   document.querySelectorAll("[data-pick]").forEach(g=>{ const v=e[g.dataset.pick]; picks[g.dataset.pick]=v||undefined;
@@ -291,8 +321,8 @@ function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex
 document.getElementById("date").onchange=()=>showNight(document.getElementById("date").value);
 
 document.getElementById("save").onclick=()=>{
-  const bad=CLOCKS.map(id=>document.getElementById(id)).filter(i=>parseClock(i.value).err);
-  if(bad.length){ bad.forEach(i=>markClock(i,true)); bad[0].focus(); toast(bad[0].getAttribute("aria-label")+": "+parseClock(bad[0].value).err,true); return; }
+  const bad=CLOCKS.map(id=>document.getElementById(id)).filter(i=>readClock(i).err);
+  if(bad.length){ bad.forEach(i=>markClock(i,true)); bad[0].focus(); toast(bad[0].getAttribute("aria-label")+": "+readClock(bad[0]).err,true); return; }
   const e=collect(); if(!e.date){toast("Pick a date");return;}
   saveNight(e);
 };
