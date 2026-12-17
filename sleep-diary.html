@@ -39,6 +39,12 @@
   .step { display:flex; align-items:center; gap:10px; }
   .step button { width:52px; height:52px; font-size:26px; border-radius:12px; background:#0e1420; border:1px solid var(--line); color:var(--txt); }
   .step .val { flex:1; text-align:center; font-size:22px; font-weight:700; }
+  .sec { font-size:15px; font-weight:700; color:var(--mut); margin:22px 4px 10px; scroll-margin-top:12px; }
+  .jump { font-size:13px; margin:-8px 0 14px; } .jump a { margin-right:16px; }
+  .count { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0; }
+  .count .ctl { display:flex; align-items:center; gap:8px; flex:none; }
+  .count button { width:44px; height:44px; font-size:22px; border-radius:10px; background:#0e1420; border:1px solid var(--line); color:var(--txt); cursor:pointer; }
+  .count .n { min-width:2.2ch; text-align:center; font-size:18px; font-weight:700; }
   .bar { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom));
     background:#0b0f17ee; backdrop-filter:blur(8px); border-top:1px solid var(--line); display:flex; gap:10px; }
   .bar button { flex:1; padding:16px; font-size:17px; font-weight:700; border-radius:12px; border:none; }
@@ -57,11 +63,14 @@
 <body>
 <h1>Sleep diary</h1>
 <div class="sub" id="todayLabel"></div>
+<div class="jump"><a href="#morning">Morning: last night</a><a href="#evening">Evening: your day</a></div>
 
 <div class="card">
-  <label>Night of <span class="hint">the evening you went to bed, usually yesterday</span></label>
+  <label>Night of <span class="hint">in the evening this is tonight, in the morning last night</span></label>
   <input type="date" id="date">
 </div>
+
+<h2 class="sec" id="morning">Morning: last night <span class="hint">after you get up</span></h2>
 
 <div class="card">
   <label>Times <span class="hint">type the numbers, like 1130, then pick AM or PM</span></label>
@@ -80,6 +89,7 @@
 <div class="card">
   <label>Minutes to fall asleep</label>
   <div class="step"><button data-step="latency" data-d="-5">-</button><div class="val"><span id="latency">20</span> min</div><button data-step="latency" data-d="5">+</button></div>
+  <div class="mini" id="asleepAt" style="margin-top:8px"></div>
 </div>
 
 <div class="card">
@@ -124,25 +134,45 @@
 </div>
 
 <div class="card">
-  <label>Alcohol yesterday</label>
-  <div class="chips" data-pick="alcohol">
-    <div class="chip" data-v="0">0</div><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3+">3+</div>
-  </div>
-  <label style="margin-top:12px">Caffeine after 14:00</label>
-  <div class="chips" data-pick="caffeine"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
-  <label style="margin-top:12px">Exercised yesterday</label>
-  <div class="chips" data-pick="exercise"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
-  <label style="margin-top:12px">Daytime nap yesterday</label>
-  <div class="chips" data-pick="nap"><div class="chip" data-v="none">None</div><div class="chip" data-v="lt20">Under 20 min</div><div class="chip" data-v="20-60">20-60 min</div><div class="chip" data-v="60+">1h+</div></div>
-</div>
-
-<div class="card">
   <label>Was the room too warm?</label>
   <div class="chips" data-pick="warm"><div class="chip" data-v="no">No</div><div class="chip" data-v="abit">A bit</div><div class="chip" data-v="yes">Yes</div></div>
   <label style="margin-top:12px">Did noise wake you?</label>
   <div class="chips" data-pick="noise"><div class="chip" data-v="no">No</div><div class="chip" data-v="once">Once</div><div class="chip" data-v="often">Often</div></div>
   <label style="margin-top:12px">Background noise played?</label>
   <div class="chips" data-pick="bgNoise"><div class="chip" data-v="none">None</div><div class="chip" data-v="white">White</div><div class="chip" data-v="pink">Pink</div><div class="chip" data-v="brown">Brown</div><div class="chip" data-v="other">Other</div></div>
+  <label style="margin-top:12px">Did anything unusual affect your sleep? <span class="hint">like illness, stress or travel. Say what in Anything notable.</span></label>
+  <div class="chips" data-pick="special"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
+</div>
+
+<h2 class="sec" id="evening">Evening: your day <span class="hint">before bed</span></h2>
+
+<div class="card">
+  <label>How was your mood today? <span class="hint">1 really bad, 5 great</span></label>
+  <div class="chips" data-pick="mood"><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div></div>
+  <label style="margin-top:12px">How exhausted were you today? <span class="hint">1 not at all, 5 extremely</span></label>
+  <div class="chips" data-pick="exhausted"><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div></div>
+  <label style="margin-top:12px">How productive were you today? <span class="hint">1 not at all, 5 very</span></label>
+  <div class="chips" data-pick="performance"><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div></div>
+</div>
+
+<div class="card">
+  <label>Daytime nap today</label>
+  <div class="chips" data-pick="nap"><div class="chip" data-v="none">None</div><div class="chip" data-v="lt20">Under 20 min</div><div class="chip" data-v="20-60">20-60 min</div><div class="chip" data-v="60+">1h+</div></div>
+  <label style="margin-top:12px">Exercised today</label>
+  <div class="chips" data-pick="exercise"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
+</div>
+
+<div class="card">
+  <label>Caffeine drinks today</label>
+  <div id="cafList"></div>
+  <label style="margin-top:12px">Caffeine after 14:00</label>
+  <div class="chips" data-pick="caffeine"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
+</div>
+
+<div class="card">
+  <label>Alcohol today</label>
+  <div id="alcList"></div>
+  <div class="mini" id="alcOld"></div>
 </div>
 
 <div class="card">
@@ -189,10 +219,18 @@
 
 <script>
 const KEY="sleepDiaryV1";
-const FIELDS=["date","screen","bed","wake","up","ema","latency","awk","waso","backToSleep","nightWakeAt","nightWakeAt2","nightWakeAt3","wokeBy","rested","quality","wired","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise","notes"];
+const FIELDS=["date","screen","bed","wake","up","ema","latency","awk","waso","backToSleep","nightWakeAt","nightWakeAt2","nightWakeAt3","wokeBy","rested","quality","wired","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise","notes","special","mood","exhausted","performance","cafCoffee","cafTea","cafMate","cafCola","cafOther","alcBeer","alcWine","alcSpirits"];
 const steppers={latency:{min:0,max:180},awk:{min:0,max:15},waso:{min:0,max:300}};
 const state={latency:20,awk:1,waso:20};
 const picks={};
+const NIGHT_PICKS=["ema","rested","quality","wired","backToSleep","wokeBy","agomelatine","melatonin","tryptophan","warm","noise","bgNoise","special"];
+const DAY_PICKS=["mood","exhausted","performance","caffeine","exercise","nap"];
+const CAF=[["cafCoffee","Coffee","0.2 l"],["cafTea","Tea","0.2 l"],["cafMate","Mate","0.25 l"],["cafCola","Cola","0.25 l"],["cafOther","Other","0.33 l"]];
+const ALC=[["alcBeer","Beer","0.3 l"],["alcWine","Wine","0.1 l"],["alcSpirits","Spirits","2 cl"]];
+const CAF_KEYS=CAF.map(c=>c[0]), ALC_KEYS=ALC.map(c=>c[0]), COUNT_KEYS=CAF_KEYS.concat(ALC_KEYS);
+const counts={}, countTouched=new Set(), stepTouched=new Set();
+let loaded={}, dateAuto=true;
+const filled=v=>v!=null&&v!=="";
 let fileHandle=null, formTouched=false, formBase="", cloudChain=Promise.resolve();
 
 function load(){ try{return JSON.parse(localStorage.getItem(KEY))||[];}catch(e){return [];} }
@@ -251,15 +289,41 @@ document.querySelectorAll("input.clock").forEach(i=>{
   });
 });
 
+[["cafList",CAF],["alcList",ALC]].forEach(([id,list])=>{
+  const box=document.getElementById(id);
+  list.forEach(([k,name,size])=>{
+    const row=document.createElement("div"); row.className="count";
+    row.innerHTML='<span>'+name+' <span class="hint">'+size+'</span></span><div class="ctl"><button type="button" data-cnt="'+k+'" data-d="-1" aria-label="'+name+', one less">-</button><span class="n" id="'+k+'">0</span><button type="button" data-cnt="'+k+'" data-d="1" aria-label="'+name+', one more">+</button></div>';
+    box.append(row); counts[k]=0;
+  });
+});
+document.querySelectorAll("[data-cnt]").forEach(b=>b.onclick=()=>{
+  const k=b.dataset.cnt; counts[k]=Math.max(0,Math.min(20,counts[k]+(+b.dataset.d))); countTouched.add(k); showCounts();
+});
+function drinksText(n){ return n==="3+"?"3 or more drinks":n==="1"?"1 drink":n+" drinks"; }
+function showCounts(){
+  COUNT_KEYS.forEach(k=>document.getElementById(k).textContent=counts[k]);
+  const old=!ALC_KEYS.some(k=>filled(loaded[k]))&&filled(loaded.alcohol)&&!ALC_KEYS.some(k=>countTouched.has(k));
+  document.getElementById("alcOld").textContent=old?"Saved before drink types: "+drinksText(loaded.alcohol)+". Use + and - to log them by type.":"";
+}
+function updateAsleep(){
+  const b=readClock(document.getElementById("bed")).v, el=document.getElementById("asleepAt");
+  if(!b){ el.textContent=""; return; }
+  const m=(toMinutes(b)+(+state.latency||0))%1440;
+  el.textContent="So you fell asleep about "+clock12(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));
+}
+["input","change","click"].forEach(t=>document.addEventListener(t,updateAsleep));
+
 function todayStr(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
 function nightStr(){ const d=new Date(); d.setDate(d.getDate()-1); const o=new Date(d.getTime()-d.getTimezoneOffset()*60000); return o.toISOString().slice(0,10); }
 
-document.getElementById("date").value=nightStr();
-document.getElementById("todayLabel").textContent="Fill this in within an hour of getting up, every morning.";
+function defaultNight(){ return new Date().getHours()>=15?todayStr():nightStr(); }
+document.getElementById("date").value=defaultNight();
+document.getElementById("todayLabel").textContent="Twice a day: the morning part after you get up, the evening part before bed.";
 
 document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
   const k=b.dataset.step, d=+b.dataset.d; const r=steppers[k];
-  state[k]=Math.max(r.min,Math.min(r.max,(state[k]||0)+d));
+  stepTouched.add(k); state[k]=Math.max(r.min,Math.min(r.max,(state[k]||0)+d));
   document.getElementById(k).textContent=state[k];
 });
 document.querySelectorAll("[data-pick]").forEach(g=>{
@@ -274,19 +338,39 @@ function collect(){
   e.date=document.getElementById("date").value;
   CLOCKS.forEach(id=>e[id]=readClock(document.getElementById(id)).v||"");
   e.notes=document.getElementById("notes").value;
-  ["latency","awk","waso"].forEach(k=>e[k]=state[k]);
-  ["ema","rested","quality","wired","backToSleep","wokeBy","agomelatine","melatonin","tryptophan","alcohol","caffeine","exercise","nap","warm","noise","bgNoise"].forEach(k=>e[k]=picks[k]||"");
+  NIGHT_PICKS.concat(DAY_PICKS).forEach(k=>e[k]=picks[k]||"");
+  const night=CLOCKS.some(id=>e[id])||NIGHT_PICKS.some(k=>e[k])||stepTouched.size>0||["latency","awk","waso"].some(k=>filled(loaded[k]));
+  ["latency","awk","waso"].forEach(k=>e[k]=night?state[k]:"");
+  const hadAlc=ALC_KEYS.some(k=>filled(loaded[k]));
+  const day=DAY_PICKS.some(k=>e[k])||countTouched.size>0||hadAlc||CAF_KEYS.some(k=>filled(loaded[k]));
+  const alc=day&&(hadAlc||!filled(loaded.alcohol)||ALC_KEYS.some(k=>countTouched.has(k)));
+  CAF_KEYS.forEach(k=>e[k]=day?counts[k]:"");
+  ALC_KEYS.forEach(k=>e[k]=alc?counts[k]:"");
+  const drinks=ALC_KEYS.reduce((s,k)=>s+counts[k],0);
+  e.alcohol=alc?(drinks>=3?"3+":String(drinks)):(loaded.alcohol||"");
   e.savedAt=new Date().toISOString();
   return e;
 }
 function loadInto(e){
-  formBase=e.savedAt||""; formTouched=false;
-  document.getElementById("date").value=e.date||nightStr();
+  loaded=e; formBase=e.savedAt||""; formTouched=false; countTouched.clear(); stepTouched.clear();
+  document.getElementById("date").value=e.date||defaultNight();
   CLOCKS.forEach(id=>showClock(document.getElementById(id),e[id]));
   document.getElementById("notes").value=e.notes||"";
-  ["latency","awk","waso"].forEach(k=>{ state[k]=e[k]!=null?+e[k]:state[k]; document.getElementById(k).textContent=state[k]; });
+  ["latency","awk","waso"].forEach(k=>{ if(filled(e[k])) state[k]=+e[k]; document.getElementById(k).textContent=state[k]; });
   document.querySelectorAll("[data-pick]").forEach(g=>{ const v=e[g.dataset.pick]; picks[g.dataset.pick]=v||undefined;
     g.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.v===v)); });
+  COUNT_KEYS.forEach(k=>counts[k]=filled(e[k])?+e[k]:0);
+  showCounts(); updateAsleep();
+}
+function clearForm(){
+  loaded={}; formBase=""; formTouched=false; countTouched.clear(); stepTouched.clear();
+  CLOCKS.forEach(id=>showClock(document.getElementById(id),""));
+  document.getElementById("notes").value="";
+  Object.assign(state,{latency:20,awk:1,waso:20});
+  ["latency","awk","waso"].forEach(k=>document.getElementById(k).textContent=state[k]);
+  document.querySelectorAll("[data-pick]").forEach(g=>{ picks[g.dataset.pick]=undefined; g.querySelectorAll(".chip").forEach(c=>c.classList.remove("on")); });
+  COUNT_KEYS.forEach(k=>counts[k]=0);
+  showCounts(); updateAsleep();
 }
 function heatColor(e){
   if(!e) return "#1b2230";
@@ -315,7 +399,7 @@ function renderHeat(){
         const ds=fmtDate(day), e=map[ds];
         cell.style.background=heatColor(e); cell.style.cursor="pointer";
         cell.title=ds+(e?(" - rested "+(e.rested||"?")):" - not logged");
-        cell.onclick=()=>{ document.getElementById("date").value=ds; showNight(ds); window.scrollTo({top:0,behavior:"smooth"}); };
+        cell.onclick=()=>{ dateAuto=false; document.getElementById("date").value=ds; showNight(ds); window.scrollTo({top:0,behavior:"smooth"}); };
       }
       col.appendChild(cell);
     }
@@ -325,8 +409,9 @@ function renderHeat(){
 }
 function refreshCount(){ const a=load(); document.getElementById("count").textContent=a.length+" day(s) saved. Last: "+(a.length?a[a.length-1].date:"none"); renderHeat(); }
 
-function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex); else formBase=""; }
-document.getElementById("date").onchange=()=>showNight(document.getElementById("date").value);
+function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex); else if(!formTouched) clearForm(); else { formBase=""; loaded={}; } }
+document.getElementById("date").onchange=()=>{ dateAuto=false; showNight(document.getElementById("date").value); };
+document.getElementById("date").addEventListener("input",()=>{ dateAuto=false; });
 
 document.getElementById("save").onclick=()=>{
   const bad=CLOCKS.map(id=>document.getElementById(id)).filter(i=>readClock(i).err);
@@ -513,7 +598,7 @@ function replaceOk(e){ return confirm("The night of "+e.date+" was saved again a
 function keptOther(e){ showNight(e.date); setCloud("Kept the version of "+e.date+" saved elsewhere and loaded it into the form. Your changes were not saved.",[]); }
 function saveLocal(e){
   if(newerElsewhere(load(),e)&&!replaceOk(e)){ keptOther(e); return false; }
-  save(putEntry(load(),e)); formBase=e.savedAt; refreshCount(); toast("Saved "+e.date); return true;
+  save(putEntry(load(),e)); formBase=e.savedAt; formTouched=false; loaded=e; refreshCount(); toast("Saved "+e.date); return true;
 }
 async function saveNight(e){
   const linked=canFile&&!!fileHandle;
@@ -528,7 +613,7 @@ async function saveNight(e){
         return keep;
       });
       if(kept){ keptOther(e); return; }
-      formBase=e.savedAt; toast("Saved "+e.date);
+      formBase=e.savedAt; formTouched=false; loaded=e; toast("Saved "+e.date);
       setCloud("Saved "+e.date+" to iCloud Drive at "+hhmm()+".",[]);
     }catch(err){
       if(saveLocal(e)) cloudError(err,"Saved "+e.date+" on this Mac.");
@@ -548,15 +633,18 @@ async function pushImport(n){
   catch(err){ cloudError(err,done); }
 }
 
-document.addEventListener("input",()=>{ formTouched=true; },true);
-document.addEventListener("click",ev=>{ if(ev.target.closest("[data-step],.chip")) formTouched=true; },true);
+document.addEventListener("input",ev=>{ if(ev.target.id!=="date") formTouched=true; },true);
+document.addEventListener("click",ev=>{ if(ev.target.closest("[data-step],.chip,[data-cnt]")) formTouched=true; },true);
 document.addEventListener("visibilitychange",async()=>{
-  if(document.visibilityState!=="visible"||!canFile||!fileHandle) return;
+  if(document.visibilityState!=="visible") return;
+  const dateEl=document.getElementById("date"), n=defaultNight();
+  if(dateAuto&&!formTouched&&dateEl.value!==n){ dateEl.value=n; showNight(n); }
+  if(!canFile||!fileHandle) return;
   if(await allowed(false)) await syncNow(); else setCloud(ASK_RECONNECT,["Reconnect"]);
 });
 
 refreshCount();
-const ex=load().find(x=>x.date===nightStr()); if(ex) loadInto(ex);
+const ex=load().find(x=>x.date===defaultNight()); if(ex) loadInto(ex); else { showCounts(); updateAsleep(); }
 initCloud();
 </script>
 </body>
