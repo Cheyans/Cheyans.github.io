@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0b0f17">
+<meta name="referrer" content="no-referrer">
 <title>Sleep Diary</title>
 <style>
   :root { --bg:#0b0f17; --card:#141a26; --line:#263040; --txt:#e8edf5; --mut:#8a97ab; --acc:#4f8cff; --good:#2fbf71; }
@@ -424,8 +425,17 @@ document.getElementById("save").onclick=()=>{
   const bad=CLOCKS.map(id=>document.getElementById(id)).filter(i=>readClock(i).err);
   if(bad.length){ bad.forEach(i=>markClock(i,true)); bad[0].focus(); toast(bad[0].getAttribute("aria-label")+": "+readClock(bad[0]).err,true); return; }
   const e=collect(); if(!e.date){toast("Pick a date");return;}
-  saveNight(e);
+  saveNight(e).then(ok=>{ if(ok) openHelloBetter(); });
 };
+const HELLOBETTER_NEW_ENTRY="https://app.hellobetter.de/journal/new";
+function openHelloBetter(){
+  const w=window.open("","hellobetter");
+  if(!w){ toast("Saved. Chrome blocked the HelloBetter tab. Allow pop-ups for this page.",true); return; }
+  let fresh=false;
+  try{ fresh=w.location.href==="about:blank"; }catch(err){}
+  if(fresh) w.location.replace(HELLOBETTER_NEW_ENTRY);
+  try{ w.focus(); }catch(err){}
+}
 
 function toMinutes(t){ if(!t) return null; const p=t.split(":").map(Number); return p[0]*60+p[1]; }
 function deriveSleep(e){
@@ -619,17 +629,21 @@ async function saveNight(e){
         await storeMerged(file,merged);
         return keep;
       });
-      if(kept){ keptOther(e); return; }
+      if(kept){ keptOther(e); return false; }
       formBase=e.savedAt; formTouched=false; loaded=e; toast("Saved "+e.date);
       setCloud("Saved "+e.date+" to iCloud Drive at "+hhmm()+".",[]);
+      return true;
     }catch(err){
-      if(saveLocal(e)) cloudError(err,"Saved "+e.date+" on this Mac.");
+      if(!saveLocal(e)) return false;
+      cloudError(err,"Saved "+e.date+" on this Mac.");
+      return true;
     }
-    return;
   }
-  if(!saveLocal(e)||!canFile) return;
+  if(!saveLocal(e)) return false;
+  if(!canFile) return true;
   if(linked) setCloud("Saved "+e.date+" on this Mac. Click Reconnect to save it to iCloud Drive too.",["Reconnect"]);
   else setCloud("Saved "+e.date+" on this Mac only. "+NOT_LINKED,["Open","Create"]);
+  return true;
 }
 async function pushImport(n){
   if(!canFile) return;
