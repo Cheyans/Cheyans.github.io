@@ -41,7 +41,8 @@
   .step { display:flex; align-items:center; gap:10px; }
   .step button { width:52px; height:52px; font-size:26px; border-radius:12px; background:#0e1420; border:1px solid var(--line); color:var(--txt); }
   .step .val { flex:1; text-align:center; font-size:22px; font-weight:700; }
-  .sec { font-size:15px; font-weight:700; color:var(--mut); margin:22px 4px 10px; scroll-margin-top:12px; }
+  .sec { font-size:17px; font-weight:700; color:var(--txt); margin:22px 4px 10px; scroll-margin-top:12px; }
+  #morning { border-top:1px solid var(--line); padding-top:20px; margin-top:30px; }
   .jump { font-size:13px; margin:-8px 0 14px; } .jump a { margin-right:16px; }
   .count { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0; }
   .count .ctl { display:flex; align-items:center; gap:8px; flex:none; }
@@ -65,14 +66,50 @@
 <body>
 <h1>Sleep diary</h1>
 <div class="sub" id="todayLabel"></div>
-<div class="jump"><a href="#morning">Morning: last night</a><a href="#evening">Evening: your day</a></div>
+<div class="jump"><a href="#evening" id="jumpEvening">Evening</a><a href="#morning" id="jumpMorning">Morning</a></div>
 
 <div class="card">
-  <label>Night of <span class="hint">in the evening this is tonight, in the morning last night</span></label>
+  <label>Night of <span class="hint">starts that evening, ends the next morning</span></label>
   <input type="date" id="date">
 </div>
 
-<h2 class="sec" id="morning">Morning: last night <span class="hint">after you get up</span></h2>
+<h2 class="sec" id="evening"><span id="eveningTitle">Evening: your day</span> <span class="hint">before bed</span></h2>
+
+<div class="card">
+  <label>How was your mood today? <span class="hint">0 really terrible, 5 okay, 10 really great</span></label>
+  <div class="chips scale" data-pick="mood"><div class="chip" data-v="0">0</div><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div><div class="chip" data-v="6">6</div><div class="chip" data-v="7">7</div><div class="chip" data-v="8">8</div><div class="chip" data-v="9">9</div><div class="chip" data-v="10">10</div></div>
+  <label style="margin-top:12px">How exhausted were you today? <span class="hint">0 not at all, 5 moderately, 10 unbearably</span></label>
+  <div class="chips scale" data-pick="exhausted"><div class="chip" data-v="0">0</div><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div><div class="chip" data-v="6">6</div><div class="chip" data-v="7">7</div><div class="chip" data-v="8">8</div><div class="chip" data-v="9">9</div><div class="chip" data-v="10">10</div></div>
+  <label style="margin-top:12px">How productive were you today? <span class="hint">0 really terrible, 5 okay, 10 really great</span></label>
+  <div class="chips scale" data-pick="performance"><div class="chip" data-v="0">0</div><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div><div class="chip" data-v="6">6</div><div class="chip" data-v="7">7</div><div class="chip" data-v="8">8</div><div class="chip" data-v="9">9</div><div class="chip" data-v="10">10</div></div>
+</div>
+
+<div class="card">
+  <label>Daytime nap today</label>
+  <div class="chips" data-pick="nap"><div class="chip" data-v="none">None</div><div class="chip" data-v="lt20">Under 20 min</div><div class="chip" data-v="20-60">20-60 min</div><div class="chip" data-v="60+">1h+</div></div>
+  <label style="margin-top:12px">Exercised today</label>
+  <div class="chips" data-pick="exercise"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
+</div>
+
+<div class="card">
+  <label>Caffeine drinks today</label>
+  <div id="cafList"></div>
+  <label style="margin-top:12px">Caffeine after 14:00</label>
+  <div class="chips" data-pick="caffeine"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
+</div>
+
+<div class="card">
+  <label>Alcohol today</label>
+  <div id="alcList"></div>
+  <div class="mini" id="alcOld"></div>
+</div>
+
+<div class="card">
+  <label>Anything notable today</label>
+  <textarea id="dayNotes" placeholder="stress, a late meal, anything"></textarea>
+</div>
+
+<h2 class="sec" id="morning"><span id="morningTitle">Morning: how the night went</span> <span class="hint">after you get up</span></h2>
 
 <div class="card">
   <label>Times <span class="hint">type the numbers, like 1130, then pick AM or PM</span></label>
@@ -149,42 +186,6 @@
 <div class="card">
   <label>Anything notable about the night</label>
   <textarea id="notes" placeholder="dreams, stress, illness, anything"></textarea>
-</div>
-
-<h2 class="sec" id="evening">Evening: your day <span class="hint">before bed</span></h2>
-
-<div class="card">
-  <label>How was your mood today? <span class="hint">0 really terrible, 5 okay, 10 really great</span></label>
-  <div class="chips scale" data-pick="mood"><div class="chip" data-v="0">0</div><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div><div class="chip" data-v="6">6</div><div class="chip" data-v="7">7</div><div class="chip" data-v="8">8</div><div class="chip" data-v="9">9</div><div class="chip" data-v="10">10</div></div>
-  <label style="margin-top:12px">How exhausted were you today? <span class="hint">0 not at all, 5 moderately, 10 unbearably</span></label>
-  <div class="chips scale" data-pick="exhausted"><div class="chip" data-v="0">0</div><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div><div class="chip" data-v="6">6</div><div class="chip" data-v="7">7</div><div class="chip" data-v="8">8</div><div class="chip" data-v="9">9</div><div class="chip" data-v="10">10</div></div>
-  <label style="margin-top:12px">How productive were you today? <span class="hint">0 really terrible, 5 okay, 10 really great</span></label>
-  <div class="chips scale" data-pick="performance"><div class="chip" data-v="0">0</div><div class="chip" data-v="1">1</div><div class="chip" data-v="2">2</div><div class="chip" data-v="3">3</div><div class="chip" data-v="4">4</div><div class="chip" data-v="5">5</div><div class="chip" data-v="6">6</div><div class="chip" data-v="7">7</div><div class="chip" data-v="8">8</div><div class="chip" data-v="9">9</div><div class="chip" data-v="10">10</div></div>
-</div>
-
-<div class="card">
-  <label>Daytime nap today</label>
-  <div class="chips" data-pick="nap"><div class="chip" data-v="none">None</div><div class="chip" data-v="lt20">Under 20 min</div><div class="chip" data-v="20-60">20-60 min</div><div class="chip" data-v="60+">1h+</div></div>
-  <label style="margin-top:12px">Exercised today</label>
-  <div class="chips" data-pick="exercise"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
-</div>
-
-<div class="card">
-  <label>Caffeine drinks today</label>
-  <div id="cafList"></div>
-  <label style="margin-top:12px">Caffeine after 14:00</label>
-  <div class="chips" data-pick="caffeine"><div class="chip" data-v="no">No</div><div class="chip" data-v="yes">Yes</div></div>
-</div>
-
-<div class="card">
-  <label>Alcohol today</label>
-  <div id="alcList"></div>
-  <div class="mini" id="alcOld"></div>
-</div>
-
-<div class="card">
-  <label>Anything notable today</label>
-  <textarea id="dayNotes" placeholder="stress, a late meal, anything"></textarea>
 </div>
 
 <div class="card">
@@ -326,8 +327,19 @@ function todayStr(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezo
 function nightStr(){ const d=new Date(); d.setDate(d.getDate()-1); const o=new Date(d.getTime()-d.getTimezoneOffset()*60000); return o.toISOString().slice(0,10); }
 
 function defaultNight(){ return new Date().getHours()>=15?todayStr():nightStr(); }
+const WEEKDAY_NAMES=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MONTH_NAMES=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function dayName(ds,add){ const [y,m,d]=ds.split("-").map(Number), t=new Date(y,m-1,d+add,12); return WEEKDAY_NAMES[t.getDay()]+" "+t.getDate()+" "+MONTH_NAMES[t.getMonth()]; }
+function showPartDates(){
+  const ds=document.getElementById("date").value, ok=/^\d{4}-\d{2}-\d{2}$/.test(ds);
+  const ev=ok?"Evening of "+dayName(ds,0):"Evening", mo=ok?"Morning of "+dayName(ds,1):"Morning";
+  document.getElementById("eveningTitle").textContent=ev+": your day";
+  document.getElementById("morningTitle").textContent=mo+": how the night went";
+  document.getElementById("jumpEvening").textContent=ev;
+  document.getElementById("jumpMorning").textContent=mo;
+}
 document.getElementById("date").value=defaultNight();
-document.getElementById("todayLabel").textContent="Twice a day: the morning part after you get up, the evening part before bed.";
+document.getElementById("todayLabel").textContent="Each night has two parts: the evening part before bed, then the morning part after you get up.";
+showPartDates();
 
 document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
   const k=b.dataset.step, d=+b.dataset.d; const r=steppers[k];
@@ -417,7 +429,7 @@ function renderHeat(){
 }
 function refreshCount(){ const a=load(); document.getElementById("count").textContent=a.length+" day(s) saved. Last: "+(a.length?a[a.length-1].date:"none"); renderHeat(); }
 
-function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex); else if(!formTouched) clearForm(); else { formBase=""; loaded={}; } }
+function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex); else if(!formTouched) clearForm(); else { formBase=""; loaded={}; } showPartDates(); }
 document.getElementById("date").onchange=()=>{ dateAuto=false; showNight(document.getElementById("date").value); };
 document.getElementById("date").addEventListener("input",()=>{ dateAuto=false; });
 
