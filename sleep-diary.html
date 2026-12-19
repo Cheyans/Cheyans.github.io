@@ -115,7 +115,7 @@
   <label style="margin-top:12px">Last meal or big snack before bed <span class="hint">too much: you felt too full</span></label>
   <div class="chips" data-pick="mealSize"><div class="chip" data-v="light">Light</div><div class="chip" data-v="normal">Normal</div><div class="chip" data-v="toomuch">Too much</div></div>
   <div class="row times2" style="margin-top:12px">
-    <div><div class="mini">Exercise ended</div><input class="clock" id="exerciseEnd" aria-label="Exercise ended"></div>
+    <div><div class="mini">Exercise ended</div><input class="clock" id="exerciseEnd" aria-label="Exercise ended"><div class="mini" id="fitbod" style="margin-top:8px" hidden><span id="fitbodMsg"></span><br><button class="ghost cloudBtn" id="fitbodLink" hidden>Link Fitbod file</button><button class="ghost cloudBtn" id="fitbodReconnect" hidden>Reconnect Fitbod file</button></div></div>
     <div><div class="mini">Finished eating</div><input class="clock" id="lastMeal" aria-label="Finished eating"></div>
   </div>
 </div>
@@ -441,7 +441,7 @@ function renderHeat(){
 }
 function refreshCount(){ const a=load(); document.getElementById("count").textContent=a.length+" day(s) saved. Last: "+(a.length?a[a.length-1].date:"none"); renderHeat(); }
 
-function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex); else if(!formTouched) clearForm(); else { formBase=""; loaded={}; } showPartDates(); }
+function showNight(ds){ const ex=load().find(x=>x.date===ds); if(ex) loadInto(ex); else if(!formTouched) clearForm(); else { formBase=""; loaded={}; } showPartDates(); applyFitbod(); }
 document.getElementById("date").onchange=()=>{ dateAuto=false; showNight(document.getElementById("date").value); };
 document.getElementById("date").addEventListener("input",()=>{ dateAuto=false; });
 
@@ -678,12 +678,74 @@ async function pushImport(n){
   catch(err){ cloudError(err,done); }
 }
 
+const FITBOD_NAME="fitbod-workouts.csv", FITBOD_GAP_MIN=15;
+let fitbodHandle=null, fitbodWorkouts=null;
+const STAMP=/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
+function stampMinutes(s){ const m=STAMP.exec(s); return m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31&&+m[4]<=23&&+m[5]<=59?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime()/60000:null; }
+function parseFitbod(text){
+  const rows=String(text).split(/\r?\n/).map(l=>l.trim().split(",")).filter(c=>c.length===2&&stampMinutes(c[0])!=null&&stampMinutes(c[1])!=null&&c[0]<=c[1]);
+  rows.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+  const out=[];
+  for(const [start,end] of rows){
+    const last=out[out.length-1];
+    if(last&&stampMinutes(start)-stampMinutes(last.end)<=FITBOD_GAP_MIN){ if(end>last.end) last.end=end; }
+    else out.push({start,end});
+  }
+  return out;
+}
+function nextDay(ds){ const [y,m,d]=ds.split("-").map(Number); return fmtDate(new Date(y,m-1,d+1,12)); }
+function fitbodFor(ds){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(ds)) return null;
+  const from=ds+" 04:00", to=nextDay(ds)+" 04:00";
+  return fitbodWorkouts.filter(w=>w.end>=from&&w.end<to).pop()||null;
+}
+function setFitbod(msg,buttons){
+  document.getElementById("fitbod").hidden=false;
+  document.getElementById("fitbodMsg").textContent=msg;
+  ["Link","Reconnect"].forEach(b=>document.getElementById("fitbod"+b).hidden=!buttons.includes(b));
+}
+function applyFitbod(){
+  if(!fitbodWorkouts) return;
+  const w=fitbodFor(document.getElementById("date").value);
+  if(!w){ setFitbod("No Fitbod workout that day.",[]); return; }
+  setFitbod("From Fitbod: workout "+clock12(w.start.slice(11))+" to "+clock12(w.end.slice(11))+".",[]);
+  const box=document.getElementById("exerciseEnd");
+  if(!formTouched&&!box.value&&!picks.exerciseLevel) showClock(box,w.end.slice(11));
+}
+async function readFitbod(){
+  if(!fitbodHandle) return;
+  try{
+    if(await fitbodHandle.queryPermission({mode:"read"})!=="granted"){ fitbodWorkouts=null; setFitbod("Chrome needs your OK to read the Fitbod file.",["Reconnect"]); return; }
+    fitbodWorkouts=parseFitbod(await (await fitbodHandle.getFile()).text());
+    applyFitbod();
+  }catch(err){ fitbodWorkouts=null; setFitbod("Can't read the Fitbod file. Link it again.",["Link"]); }
+}
+async function initFitbod(){
+  if(!canFile) return;
+  try{ fitbodHandle=(await kvGet("fitbodFile"))||null; }catch(err){ fitbodHandle=null; }
+  if(fitbodHandle) await readFitbod();
+  else setFitbod("To fill in the time from Fitbod, link "+FITBOD_NAME+". The iPhone shortcut saves it.",["Link"]);
+}
+document.getElementById("fitbodLink").onclick=async()=>{
+  let h;
+  try{ [h]=await window.showOpenFilePicker({id:"fitbod-workouts",multiple:false,startIn:fileHandle||"documents",types:[{description:"Fitbod workouts",accept:{"text/csv":[".csv"]}}]}); }
+  catch(err){ return; }
+  fitbodHandle=h;
+  try{ await kvSet("fitbodFile",h); }catch(err){}
+  await readFitbod();
+};
+document.getElementById("fitbodReconnect").onclick=async()=>{
+  try{ if(await fitbodHandle.requestPermission({mode:"read"})==="granted"){ await readFitbod(); return; } }catch(err){}
+  setFitbod("Chrome didn't allow it. Click Reconnect Fitbod file to try again.",["Reconnect","Link"]);
+};
+
 document.addEventListener("input",ev=>{ if(ev.target.id!=="date") formTouched=true; },true);
 document.addEventListener("click",ev=>{ if(ev.target.closest("[data-step],.chip,[data-cnt]")) formTouched=true; },true);
 document.addEventListener("visibilitychange",async()=>{
   if(document.visibilityState!=="visible") return;
   const dateEl=document.getElementById("date"), n=defaultNight();
   if(dateAuto&&!formTouched&&dateEl.value!==n){ dateEl.value=n; showNight(n); }
+  readFitbod();
   if(!canFile||!fileHandle) return;
   if(await allowed(false)) await syncNow(); else setCloud(ASK_RECONNECT,["Reconnect"]);
 });
@@ -691,6 +753,7 @@ document.addEventListener("visibilitychange",async()=>{
 refreshCount();
 const ex=load().find(x=>x.date===defaultNight()); if(ex) loadInto(ex); else { showCounts(); updateAsleep(); }
 initCloud();
+initFitbod();
 </script>
 </body>
 </html>
