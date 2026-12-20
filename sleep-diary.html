@@ -90,6 +90,15 @@
 </div>
 
 <div class="card">
+  <label>Last exercise today <span class="hint">hard: too out of breath to talk easily</span></label>
+  <div class="chips" data-pick="exerciseLevel"><div class="chip" data-v="none">None</div><div class="chip" data-v="easy">Easy</div><div class="chip" data-v="hard">Hard</div></div>
+  <div class="row times2" style="margin-top:12px">
+    <div><div class="mini">Exercise ended</div><input class="clock" id="exerciseEnd" aria-label="Exercise ended"><div class="mini" id="fitbod" style="margin-top:8px" hidden><span id="fitbodMsg"></span><br><button class="ghost cloudBtn" id="fitbodLink" hidden>Link Fitbod file</button><button class="ghost cloudBtn" id="fitbodReconnect" hidden>Reconnect Fitbod file</button></div></div>
+    <div></div>
+  </div>
+</div>
+
+<div class="card">
   <label>Caffeine drinks today</label>
   <div id="cafList"></div>
   <label style="margin-top:12px">Caffeine after 14:00</label>
@@ -110,13 +119,11 @@
 <h2 class="sec" id="morning"><span id="morningTitle">Morning: how the night went</span> <span class="hint">after you get up</span></h2>
 
 <div class="card">
-  <label>Last exercise before bed <span class="hint">hard: too out of breath to talk easily</span></label>
-  <div class="chips" data-pick="exerciseLevel"><div class="chip" data-v="none">None</div><div class="chip" data-v="easy">Easy</div><div class="chip" data-v="hard">Hard</div></div>
-  <label style="margin-top:12px">Last meal or big snack before bed <span class="hint">too much: you felt too full</span></label>
+  <label>Last meal or big snack before bed <span class="hint">too much: you felt too full</span></label>
   <div class="chips" data-pick="mealSize"><div class="chip" data-v="light">Light</div><div class="chip" data-v="normal">Normal</div><div class="chip" data-v="toomuch">Too much</div></div>
   <div class="row times2" style="margin-top:12px">
-    <div><div class="mini">Exercise ended</div><input class="clock" id="exerciseEnd" aria-label="Exercise ended"><div class="mini" id="fitbod" style="margin-top:8px" hidden><span id="fitbodMsg"></span><br><button class="ghost cloudBtn" id="fitbodLink" hidden>Link Fitbod file</button><button class="ghost cloudBtn" id="fitbodReconnect" hidden>Reconnect Fitbod file</button></div></div>
     <div><div class="mini">Finished eating</div><input class="clock" id="lastMeal" aria-label="Finished eating"></div>
+    <div></div>
   </div>
 </div>
 
