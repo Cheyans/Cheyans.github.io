@@ -460,6 +460,10 @@ document.getElementById("save").onclick=()=>{
   const bad=CLOCKS.map(id=>document.getElementById(id)).filter(i=>readClock(i).err);
   if(bad.length){ bad.forEach(i=>markClock(i,true)); bad[0].focus(); toast(bad[0].getAttribute("aria-label")+": "+readClock(bad[0]).err,true); return; }
   const e=collect(); if(!e.date){toast("Pick a date");return;}
+  const inBed=minutesInBed(e);
+  if(inBed>16*60&&!confirm("These times give "+Math.floor(inBed/60)+" h "+inBed%60+" min in bed. Check AM or PM.\n\nOK saves the times as they are. Cancel lets you fix them.")){
+    ["bed","wake","up"].forEach(id=>markClock(document.getElementById(id),true)); toast("Not saved. Check AM or PM.",true); return;
+  }
   saveNight(e).then(ok=>{ if(ok) openHelloBetter(); });
 };
 const HELLOBETTER_NEW_ENTRY="https://app.hellobetter.de/journal/new";
@@ -473,6 +477,10 @@ function openHelloBetter(){
 }
 
 function toMinutes(t){ if(!t) return null; const p=t.split(":").map(Number); return p[0]*60+p[1]; }
+function minutesInBed(e){
+  const b=toMinutes(e.bed); if(b==null) return 0;
+  return Math.max(0,...[e.wake,e.up].map(toMinutes).filter(t=>t!=null).map(t=>(t-b+1440)%1440));
+}
 function deriveSleep(e){
   const b=toMinutes(e.bed), w=toMinutes(e.wake), u=toMinutes(e.up);
   if(b==null||w==null) return {tib_min:"",tst_min:"",se_pct:""};
